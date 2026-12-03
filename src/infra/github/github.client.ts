@@ -185,12 +185,12 @@ export function createGitHub(token: string): GitHub {
 
     const { data, errors } = (await response.json()) as {
       data?: T;
-      errors?: { message: string }[];
+      errors?: { message: string; path?: (string | number)[] }[];
     };
 
     if (errors?.length || !data) {
       throw new Error(
-        `GraphQL request failed: ${errors?.map(({ message }) => message).join('; ') ?? 'no data'}`,
+        `GraphQL request failed: ${errors?.map(({ message, path }) => (path ? `${path.join('.')}: ${message}` : message)).join('; ') ?? 'no data'}`,
       );
     }
 
