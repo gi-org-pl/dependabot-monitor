@@ -4,6 +4,12 @@ export const MESSAGE_LIMIT = 2000;
 export const NEW_WITHIN_HOURS = 24;
 export const LISTED_FAILURES = 5;
 
+const SECTIONS = [
+  { title: 'Product', topic: 'product' },
+  { title: 'Engineering', topic: 'engineering' },
+];
+const OTHER_SECTION = 'Other';
+
 type CheckState = 'passed' | 'failed' | 'pending';
 
 const PASSED_CONCLUSIONS = new Set(['SUCCESS', 'NEUTRAL', 'SKIPPED']);
@@ -99,16 +105,24 @@ function plural(count: number, singular: string, plural: string): string {
   return `${count} ${count === 1 ? singular : plural}`;
 }
 
-function splitIntoMessages(lines: string[]): string[] {
+function sectionOf(pullRequest: PullRequest): string {
+  const section = SECTIONS.find(({ topic }) =>
+    pullRequest.topics.includes(topic),
+  );
+
+  return section?.title ?? OTHER_SECTION;
+}
+
+function splitIntoMessages(blocks: string[]): string[] {
   const messages: string[] = [];
   let current = '';
 
-  for (const line of lines) {
-    if (current && current.length + 1 + line.length > MESSAGE_LIMIT) {
+  for (const block of blocks) {
+    if (current && current.length + 1 + block.length > MESSAGE_LIMIT) {
       messages.push(current);
-      current = line;
+      current = block;
     } else {
-      current = current ? `${current}\n${line}` : line;
+      current = current ? `${current}\n${block}` : block;
     }
   }
 
@@ -135,8 +149,18 @@ export function formatDigest(pullRequests: PullRequest[], now: Date): string[] {
   const counts = `${plural(sorted.length, 'open pull request', 'open pull requests')} in ${plural(repositories.size, 'repository', 'repositories')}`;
   const news = newCount > 0 ? `, ${newCount} new since yesterday` : '';
 
-  return splitIntoMessages([
-    `📦 **Dependabot: ${counts}${news}**`,
-    ...sorted.map((pullRequest) => formatLine(pullRequest, now)),
-  ]);
+  const blocks = [`📦 **Dependabot: ${counts}${news}**`];
+
+  for (const title of [...SECTIONS.map(({ title }) => title), OTHER_SECTION]) {
+    const lines = sorted
+      .filter((pullRequest) => sectionOf(pullRequest) === title)
+      .map((pullRequest) => formatLine(pullRequest, now));
+    const [first, ...rest] = lines;
+
+    if (first) {
+      blocks.push(`### ${title} (${lines.length})\n${first}`, ...rest);
+    }
+  }
+
+  return splitIntoMessages(blocks);
 }
