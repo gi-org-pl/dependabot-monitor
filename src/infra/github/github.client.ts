@@ -15,7 +15,7 @@ const REPOSITORY_COUNT_QUERY = `
 `;
 
 const CONTEXTS_FRAGMENT = `
-  fragment Contexts on Commit {
+  fragment Contexts on PullRequest {
     statusCheckRollup {
       contexts(first: ${CONTEXTS_PAGE_SIZE}, after: $contextsCursor) {
         pageInfo {
@@ -64,13 +64,7 @@ const PULL_REQUESTS_QUERY = `
           repository {
             name
           }
-          commits(last: 1) {
-            nodes {
-              commit {
-                ...Contexts
-              }
-            }
-          }
+          ...Contexts
         }
       }
     }
@@ -82,13 +76,7 @@ const MORE_CONTEXTS_QUERY = `
   query ($id: ID!, $contextsCursor: String) {
     node(id: $id) {
       ... on PullRequest {
-        commits(last: 1) {
-          nodes {
-            commit {
-              ...Contexts
-            }
-          }
-        }
+        ...Contexts
       }
     }
   }
@@ -111,19 +99,13 @@ interface PageInfo {
   endCursor: string | null;
 }
 
-interface CommitsNode {
-  commits: {
-    nodes: {
-      commit: {
-        statusCheckRollup: {
-          contexts: { pageInfo: PageInfo; nodes: ContextNode[] };
-        } | null;
-      };
-    }[];
-  };
+interface RollupNode {
+  statusCheckRollup: {
+    contexts: { pageInfo: PageInfo; nodes: ContextNode[] };
+  } | null;
 }
 
-interface PullRequestNode extends CommitsNode {
+interface PullRequestNode extends RollupNode {
   id: string;
   number: number;
   title: string;
@@ -157,8 +139,8 @@ function toCheck(node: ContextNode): Check {
   return { kind: 'status', name: node.context, state: node.state };
 }
 
-function contextsOf(node: CommitsNode) {
-  return node.commits.nodes[0]?.commit.statusCheckRollup?.contexts ?? null;
+function contextsOf(node: RollupNode) {
+  return node.statusCheckRollup?.contexts ?? null;
 }
 
 export function createGitHub(token: string): GitHub {
@@ -185,12 +167,12 @@ export function createGitHub(token: string): GitHub {
 
     const { data, errors } = (await response.json()) as {
       data?: T;
-      errors?: { message: string }[];
+      errors?: { message: string; path?: (string | number)[] }[];
     };
 
     if (errors?.length || !data) {
       throw new Error(
-        `GraphQL request failed: ${errors?.map(({ message }) => message).join('; ') ?? 'no data'}`,
+        `GraphQL request failed: ${errors?.map(({ message, path }) => (path ? `${path.join('.')}: ${message}` : message)).join('; ') ?? 'no data'}`,
       );
     }
 
@@ -208,7 +190,7 @@ export function createGitHub(token: string): GitHub {
         break;
       }
 
-      const { node: more } = await query<{ node: CommitsNode }>(
+      const { node: more } = await query<{ node: RollupNode }>(
         MORE_CONTEXTS_QUERY,
         { id: node.id, contextsCursor: contexts.pageInfo.endCursor },
       );
