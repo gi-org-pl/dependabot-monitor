@@ -1,0 +1,22 @@
+{
+  "name": "dependabot-monitor",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node src/main.ts",
+    "dry-run": "node src/main.ts --dry-run",
+    "test": "node --test 'src/**/*.spec.ts'",
+    "typecheck": "tsc",
+    "format": "prettier --check .",
+    "format:fix": "prettier --write ."
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.10",
+    "prettier": "^3.10.1",
+    "typescript": "^7.0.2"
+  }
+}
