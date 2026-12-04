@@ -63,6 +63,13 @@ const PULL_REQUESTS_QUERY = `
           createdAt
           repository {
             name
+            repositoryTopics(first: 20) {
+              nodes {
+                topic {
+                  name
+                }
+              }
+            }
           }
           ...Contexts
         }
@@ -111,7 +118,10 @@ interface PullRequestNode extends RollupNode {
   title: string;
   url: string;
   createdAt: string;
-  repository: { name: string };
+  repository: {
+    name: string;
+    repositoryTopics: { nodes: { topic: { name: string } }[] };
+  };
 }
 
 interface PullRequestsPage {
@@ -222,6 +232,9 @@ export function createGitHub(token: string): GitHub {
         for (const node of page.search.nodes) {
           pullRequests.push({
             repository: node.repository.name,
+            topics: node.repository.repositoryTopics.nodes.map(
+              ({ topic }) => topic.name,
+            ),
             number: node.number,
             title: node.title,
             url: node.url,

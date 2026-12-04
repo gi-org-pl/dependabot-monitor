@@ -24,6 +24,7 @@ function checkRun(
 function pullRequest(overrides: Partial<PullRequest> = {}): PullRequest {
   return {
     repository: 'athena',
+    topics: ['product'],
     number: 12,
     title: 'Bump the "dependencies" group with 1 update',
     url: 'https://github.com/gi-org-pl/athena/pull/12',
@@ -163,16 +164,27 @@ describe('formatDigest', () => {
     ]);
   });
 
-  it('lists pull requests by repository and age, marking new ones', () => {
+  it('groups pull requests by topic, then by repository and age', () => {
     const digest = formatDigest(
       [
         pullRequest({
           repository: 'vpn',
+          topics: [],
           title:
             'Bump aws-actions/configure-aws-credentials from 6.3.0 to 6.3.1',
           url: 'https://github.com/gi-org-pl/vpn/pull/3',
           createdAt: '2026-12-03T05:00:00Z',
           checks: [],
+        }),
+        pullRequest({
+          repository: 'iac-drift-monitor',
+          topics: ['engineering'],
+          url: 'https://github.com/gi-org-pl/iac-drift-monitor/pull/6',
+        }),
+        pullRequest({
+          repository: 'gi-tech-standards',
+          topics: ['engineering', 'product'],
+          url: 'https://github.com/gi-org-pl/gi-tech-standards/pull/5',
         }),
         pullRequest({
           number: 14,
@@ -188,12 +200,27 @@ describe('formatDigest', () => {
 
     assert.deepEqual(digest, [
       [
-        '📦 **Dependabot: 3 open pull requests in 2 repositories, 2 new since yesterday**',
+        '📦 **Dependabot: 5 open pull requests in 4 repositories, 2 new since yesterday**',
+        '### Product (3)',
         '- **athena**: [Bump the "dependencies" group with 1 update](https://github.com/gi-org-pl/athena/pull/12) · ✅ 2 checks passed',
         '- 🆕 **athena**: [Bump body-parser from 2.3.0 to 2.4.0](https://github.com/gi-org-pl/athena/pull/14) · ❌ 1 of 1 check failed: `code`',
+        '- **gi-tech-standards**: [Bump the "dependencies" group with 1 update](https://github.com/gi-org-pl/gi-tech-standards/pull/5) · ✅ 2 checks passed',
+        '### Engineering (1)',
+        '- **iac-drift-monitor**: [Bump the "dependencies" group with 1 update](https://github.com/gi-org-pl/iac-drift-monitor/pull/6) · ✅ 2 checks passed',
+        '### Other (1)',
         '- 🆕 **vpn**: [Bump aws-actions/configure-aws-credentials from 6.3.0 to 6.3.1](https://github.com/gi-org-pl/vpn/pull/3) · no checks',
       ].join('\n'),
     ]);
+  });
+
+  it('leaves out sections without pull requests', () => {
+    const [digest] = formatDigest(
+      [pullRequest({ repository: 'vpn', topics: ['infra'] })],
+      now,
+    );
+
+    assert.doesNotMatch(digest ?? '', /### (Product|Engineering)/);
+    assert.match(digest ?? '', /### Other \(1\)\n- \*\*vpn\*\*/);
   });
 
   it('leaves out the new count when nothing is new', () => {
@@ -229,8 +256,24 @@ describe('formatDigest', () => {
 
     assert.ok(messages.length > 1);
     assert.ok(messages.every((message) => message.length <= MESSAGE_LIMIT));
-    assert.equal(lines.length, 41);
+    assert.equal(lines.length, 42);
     assert.match(lines[0] ?? '', /40 open pull requests in 40 repositories/);
-    assert.match(lines[40] ?? '', /repository-39/);
+    assert.match(lines[41] ?? '', /repository-39/);
+  });
+
+  it('never ends a message with a section heading', () => {
+    for (let productCount = 1; productCount <= 60; productCount++) {
+      const pullRequests = Array.from({ length: 70 }, (_, index) =>
+        pullRequest({
+          repository: `repository-${String(index).padStart(2, '0')}`,
+          topics: index < productCount ? ['product'] : ['engineering'],
+          url: `https://github.com/gi-org-pl/repository-${index}/pull/${index}`,
+        }),
+      );
+
+      for (const message of formatDigest(pullRequests, now)) {
+        assert.doesNotMatch(message.split('\n').at(-1) ?? '', /^###/);
+      }
+    }
   });
 });

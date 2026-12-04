@@ -10,6 +10,7 @@ export type Check =
 
 export interface PullRequest {
   repository: string;
+  topics: string[];
   number: number;
   title: string;
   url: string;
