@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import type { Section } from '../../config/sections.ts';
 import type { Check, PullRequest } from '../../types/pull-request.ts';
 import {
   MESSAGE_LIMIT,
@@ -10,6 +11,18 @@ import {
 } from './digest.service.ts';
 
 const now = new Date('2026-12-03T07:50:00Z');
+const sections: Section[] = [
+  {
+    title: 'Product',
+    topic: 'product',
+    owner: { github: 'product-owner', discordUserId: '111' },
+  },
+  {
+    title: 'Engineering',
+    topic: 'engineering',
+    owner: { github: 'engineering-owner', discordUserId: '222' },
+  },
+];
 let nextId = 1;
 
 function checkRun(
@@ -159,12 +172,12 @@ describe('summarizeChecks', () => {
 
 describe('formatDigest', () => {
   it('reports that nothing is open', () => {
-    assert.deepEqual(formatDigest([], now), [
+    assert.deepEqual(formatDigest([], now, sections), [
       '✅ **Dependabot: no open pull requests**',
     ]);
   });
 
-  it('groups pull requests by topic, then by repository and age', () => {
+  it('groups pull requests by topic, then by repository and age, and tags the owner of each topic', () => {
     const digest = formatDigest(
       [
         pullRequest({
@@ -196,16 +209,19 @@ describe('formatDigest', () => {
         pullRequest(),
       ],
       now,
+      sections,
     );
 
     assert.deepEqual(digest, [
       [
         '📦 **Dependabot: 5 open pull requests in 4 repositories, 2 new since yesterday**',
         '### Product (3)',
+        '<@111>',
         '- **athena**: [Bump the "dependencies" group with 1 update](https://github.com/gi-org-pl/athena/pull/12) · ✅ 2 checks passed',
         '- 🆕 **athena**: [Bump body-parser from 2.3.0 to 2.4.0](https://github.com/gi-org-pl/athena/pull/14) · ❌ 1 of 1 check failed: `code`',
         '- **gi-tech-standards**: [Bump the "dependencies" group with 1 update](https://github.com/gi-org-pl/gi-tech-standards/pull/5) · ✅ 2 checks passed',
         '### Engineering (1)',
+        '<@222>',
         '- **iac-drift-monitor**: [Bump the "dependencies" group with 1 update](https://github.com/gi-org-pl/iac-drift-monitor/pull/6) · ✅ 2 checks passed',
         '### Other (1)',
         '- 🆕 **vpn**: [Bump aws-actions/configure-aws-credentials from 6.3.0 to 6.3.1](https://github.com/gi-org-pl/vpn/pull/3) · no checks',
@@ -217,15 +233,17 @@ describe('formatDigest', () => {
     const [digest] = formatDigest(
       [pullRequest({ repository: 'vpn', topics: ['infra'] })],
       now,
+      sections,
     );
 
     assert.doesNotMatch(digest ?? '', /### (Product|Engineering)/);
+    assert.doesNotMatch(digest ?? '', /<@/);
     assert.match(digest ?? '', /### Other \(1\)\n- \*\*vpn\*\*/);
   });
 
   it('leaves out the new count when nothing is new', () => {
     assert.equal(
-      formatDigest([pullRequest()], now)[0]?.split('\n')[0],
+      formatDigest([pullRequest()], now, sections)[0]?.split('\n')[0],
       '📦 **Dependabot: 1 open pull request in 1 repository**',
     );
   });
@@ -234,6 +252,7 @@ describe('formatDigest', () => {
     const [digest] = formatDigest(
       [pullRequest({ title: 'Bump [npm_and_yarn] `@scope/pkg` <@123>' })],
       now,
+      sections,
     );
 
     assert.match(
@@ -251,17 +270,17 @@ describe('formatDigest', () => {
       }),
     );
 
-    const messages = formatDigest(pullRequests, now);
+    const messages = formatDigest(pullRequests, now, sections);
     const lines = messages.flatMap((message) => message.split('\n'));
 
     assert.ok(messages.length > 1);
     assert.ok(messages.every((message) => message.length <= MESSAGE_LIMIT));
-    assert.equal(lines.length, 42);
+    assert.equal(lines.length, 43);
     assert.match(lines[0] ?? '', /40 open pull requests in 40 repositories/);
-    assert.match(lines[41] ?? '', /repository-39/);
+    assert.match(lines[42] ?? '', /repository-39/);
   });
 
-  it('never ends a message with a section heading', () => {
+  it('keeps a section heading and its tag with the first pull request', () => {
     for (let productCount = 1; productCount <= 60; productCount++) {
       const pullRequests = Array.from({ length: 70 }, (_, index) =>
         pullRequest({
@@ -271,8 +290,8 @@ describe('formatDigest', () => {
         }),
       );
 
-      for (const message of formatDigest(pullRequests, now)) {
-        assert.doesNotMatch(message.split('\n').at(-1) ?? '', /^###/);
+      for (const message of formatDigest(pullRequests, now, sections)) {
+        assert.match(message.split('\n').at(-1) ?? '', /^- /);
       }
     }
   });
