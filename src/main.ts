@@ -1,3 +1,4 @@
+import { SECTIONS } from './config/sections.ts';
 import { sendToDiscord } from './infra/discord/discord.client.ts';
 import { createGitHub } from './infra/github/github.client.ts';
 import {
@@ -40,11 +41,12 @@ console.log(
   `Found ${pullRequests.length} open Dependabot pull requests in ${repositoryCount} repositories of ${org}.`,
 );
 
-const messages = formatDigest(pullRequests, new Date());
+const messages = formatDigest(pullRequests, new Date(), SECTIONS);
+const mentionUserIds = SECTIONS.map(({ owner }) => owner.discordUserId);
 
 if (webhookUrl) {
   for (const message of messages) {
-    await sendToDiscord(webhookUrl, message);
+    await sendToDiscord(webhookUrl, message, mentionUserIds);
   }
 
   console.log('Digest sent to Discord.');

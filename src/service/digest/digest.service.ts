@@ -1,13 +1,10 @@
+import type { Section } from '../../config/sections.ts';
 import type { Check, PullRequest } from '../../types/pull-request.ts';
 
 export const MESSAGE_LIMIT = 2000;
 export const NEW_WITHIN_HOURS = 24;
 export const LISTED_FAILURES = 5;
 
-const SECTIONS = [
-  { title: 'Product', topic: 'product' },
-  { title: 'Engineering', topic: 'engineering' },
-];
 const OTHER_SECTION = 'Other';
 
 type CheckState = 'passed' | 'failed' | 'pending';
@@ -105,12 +102,8 @@ function plural(count: number, singular: string, plural: string): string {
   return `${count} ${count === 1 ? singular : plural}`;
 }
 
-function sectionOf(pullRequest: PullRequest): string {
-  const section = SECTIONS.find(({ topic }) =>
-    pullRequest.topics.includes(topic),
-  );
-
-  return section?.title ?? OTHER_SECTION;
+function isInSection(pullRequest: PullRequest, section: Section): boolean {
+  return pullRequest.topics.includes(section.topic);
 }
 
 function splitIntoMessages(blocks: string[]): string[] {
@@ -131,7 +124,11 @@ function splitIntoMessages(blocks: string[]): string[] {
   return messages;
 }
 
-export function formatDigest(pullRequests: PullRequest[], now: Date): string[] {
+export function formatDigest(
+  pullRequests: PullRequest[],
+  now: Date,
+  sections: readonly Section[],
+): string[] {
   if (pullRequests.length === 0) {
     return ['✅ **Dependabot: no open pull requests**'];
   }
@@ -151,14 +148,35 @@ export function formatDigest(pullRequests: PullRequest[], now: Date): string[] {
 
   const blocks = [`📦 **Dependabot: ${counts}${news}**`];
 
-  for (const title of [...SECTIONS.map(({ title }) => title), OTHER_SECTION]) {
-    const lines = sorted
-      .filter((pullRequest) => sectionOf(pullRequest) === title)
-      .map((pullRequest) => formatLine(pullRequest, now));
+  const groups = [
+    ...sections.map((section) => ({
+      title: section.title,
+      mention: `<@${section.owner.discordUserId}>`,
+      pullRequests: sorted.filter((pullRequest) =>
+        isInSection(pullRequest, section),
+      ),
+    })),
+    {
+      title: OTHER_SECTION,
+      mention: null,
+      pullRequests: sorted.filter(
+        (pullRequest) =>
+          !sections.some((section) => isInSection(pullRequest, section)),
+      ),
+    },
+  ];
+
+  for (const group of groups) {
+    const lines = group.pullRequests.map((pullRequest) =>
+      formatLine(pullRequest, now),
+    );
     const [first, ...rest] = lines;
 
     if (first) {
-      blocks.push(`### ${title} (${lines.length})\n${first}`, ...rest);
+      const heading = `### ${group.title} (${lines.length})`;
+      const head = group.mention ? [heading, group.mention] : [heading];
+
+      blocks.push([...head, first].join('\n'), ...rest);
     }
   }
 
