@@ -102,11 +102,8 @@ function plural(count: number, singular: string, plural: string): string {
   return `${count} ${count === 1 ? singular : plural}`;
 }
 
-function sectionOf(
-  pullRequest: PullRequest,
-  sections: readonly Section[],
-): Section | undefined {
-  return sections.find(({ topic }) => pullRequest.topics.includes(topic));
+function isInSection(pullRequest: PullRequest, section: Section): boolean {
+  return pullRequest.topics.includes(section.topic);
 }
 
 function splitIntoMessages(blocks: string[]): string[] {
@@ -155,15 +152,16 @@ export function formatDigest(
     ...sections.map((section) => ({
       title: section.title,
       mention: `<@${section.owner.discordUserId}>`,
-      pullRequests: sorted.filter(
-        (pullRequest) => sectionOf(pullRequest, sections) === section,
+      pullRequests: sorted.filter((pullRequest) =>
+        isInSection(pullRequest, section),
       ),
     })),
     {
       title: OTHER_SECTION,
       mention: null,
       pullRequests: sorted.filter(
-        (pullRequest) => !sectionOf(pullRequest, sections),
+        (pullRequest) =>
+          !sections.some((section) => isInSection(pullRequest, section)),
       ),
     },
   ];

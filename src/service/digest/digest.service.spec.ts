@@ -177,7 +177,7 @@ describe('formatDigest', () => {
     ]);
   });
 
-  it('groups pull requests by topic, then by repository and age, and tags the owner of each topic', () => {
+  it('groups pull requests by topic, in both groups for a repository with both topics, and tags the owner of each group', () => {
     const digest = formatDigest(
       [
         pullRequest({
@@ -220,8 +220,9 @@ describe('formatDigest', () => {
         '- **athena**: [Bump the "dependencies" group with 1 update](https://github.com/gi-org-pl/athena/pull/12) · ✅ 2 checks passed',
         '- 🆕 **athena**: [Bump body-parser from 2.3.0 to 2.4.0](https://github.com/gi-org-pl/athena/pull/14) · ❌ 1 of 1 check failed: `code`',
         '- **gi-tech-standards**: [Bump the "dependencies" group with 1 update](https://github.com/gi-org-pl/gi-tech-standards/pull/5) · ✅ 2 checks passed',
-        '### Engineering (1)',
+        '### Engineering (2)',
         '<@222>',
+        '- **gi-tech-standards**: [Bump the "dependencies" group with 1 update](https://github.com/gi-org-pl/gi-tech-standards/pull/5) · ✅ 2 checks passed',
         '- **iac-drift-monitor**: [Bump the "dependencies" group with 1 update](https://github.com/gi-org-pl/iac-drift-monitor/pull/6) · ✅ 2 checks passed',
         '### Other (1)',
         '- 🆕 **vpn**: [Bump aws-actions/configure-aws-credentials from 6.3.0 to 6.3.1](https://github.com/gi-org-pl/vpn/pull/3) · no checks',
