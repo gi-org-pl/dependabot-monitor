@@ -1,6 +1,6 @@
 {
   "name": "dependabot-monitor",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "private": true,
   "type": "module",
   "engines": {
@@ -16,7 +16,7 @@
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
-    "prettier": "^3.10.1",
+    "prettier": "^3.10.2",
     "typescript": "^7.0.2"
   }
 }
