@@ -1,10 +1,7 @@
 import { SECTIONS } from './config/sections.ts';
 import { sendToDiscord } from './infra/discord/discord.client.ts';
 import { createGitHub } from './infra/github/github.client.ts';
-import {
-  formatDigest,
-  summarizeChecks,
-} from './service/digest/digest.service.ts';
+import { formatDigest } from './service/digest/digest.service.ts';
 
 function requireEnv(name: string): string {
   const value = process.env[name];
@@ -30,12 +27,6 @@ if (repositoryCount === 0) {
 }
 
 const pullRequests = await github.findOpenDependabotPullRequests(org);
-
-for (const pullRequest of pullRequests) {
-  console.log(
-    `${pullRequest.repository}#${pullRequest.number}: ${summarizeChecks(pullRequest.checks)}`,
-  );
-}
 
 console.log(
   `Found ${pullRequests.length} open Dependabot pull requests in ${repositoryCount} repositories of ${org}.`,
